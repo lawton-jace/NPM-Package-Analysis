@@ -13,6 +13,14 @@ A comprehensive Python tool for analyzing NPM packages with detailed metadata ex
 - **📈 Interactive Dashboard**: Generate beautiful HTML dashboards with collapsible sections
 - **🧪 Comprehensive Tests**: Full test coverage with 112 unit tests
 
+## 📊 Dashboard Example
+
+Click the image below to view the full analysis dashboard:
+
+[![NPM Package Analysis Dashboard](reports/Example.png)](reports/Example.png)
+
+*Example dashboard showing comprehensive package comparison metrics, file changes, and security analysis*
+
 ## Installation
 
 ### Prerequisites
