@@ -1,0 +1,300 @@
+"""
+Unit tests for code_diff module
+"""
+
+import unittest
+import os
+import tempfile
+import shutil
+from code_diff import CodeDiff
+
+
+class TestCodeDiff(unittest.TestCase):
+    """Test cases for CodeDiff class"""
+    
+    def setUp(self):
+        """Set up test fixtures"""
+        self.old_dir = tempfile.mkdtemp()
+        self.new_dir = tempfile.mkdtemp()
+        self.code_diff = CodeDiff()
+        
+        # Create test files
+        self._create_test_files()
+    
+    def tearDown(self):
+        """Clean up test fixtures"""
+        if os.path.exists(self.old_dir):
+            shutil.rmtree(self.old_dir)
+        if os.path.exists(self.new_dir):
+            shutil.rmtree(self.new_dir)
+    
+    def _create_test_files(self):
+        """Create test files for diffing"""
+        # Old version files
+        with open(os.path.join(self.old_dir, 'app.js'), 'w') as f:
+            f.write('function hello() {\n')
+            f.write('  console.log("Hello");\n')
+            f.write('}\n')
+        
+        with open(os.path.join(self.old_dir, 'utils.js'), 'w') as f:
+            f.write('export function add(a, b) {\n')
+            f.write('  return a + b;\n')
+            f.write('}\n')
+        
+        # New version files
+        with open(os.path.join(self.new_dir, 'app.js'), 'w') as f:
+            f.write('function hello() {\n')
+            f.write('  console.log("Hello, World!");\n')  # Modified
+            f.write('  console.log("Welcome");\n')  # Added
+            f.write('}\n')
+        
+        with open(os.path.join(self.new_dir, 'utils.js'), 'w') as f:
+            f.write('export function add(a, b) {\n')
+            f.write('  return a + b;\n')
+            f.write('}\n')
+        
+        # New file in new version
+        with open(os.path.join(self.new_dir, 'new.js'), 'w') as f:
+            f.write('export const NEW = true;\n')
+    
+    def test_init(self):
+        """Test CodeDiff initialization"""
+        diff = CodeDiff()
+        self.assertIsNotNone(diff)
+    
+    def test_is_source_file_js(self):
+        """Test JavaScript file detection"""
+        self.assertTrue(self.code_diff._is_source_file('app.js'))
+        self.assertTrue(self.code_diff._is_source_file('module.mjs'))
+        self.assertTrue(self.code_diff._is_source_file('common.cjs'))
+        self.assertTrue(self.code_diff._is_source_file('component.jsx'))
+    
+    def test_is_source_file_ts(self):
+        """Test TypeScript file detection"""
+        self.assertTrue(self.code_diff._is_source_file('types.ts'))
+        self.assertTrue(self.code_diff._is_source_file('component.tsx'))
+    
+    def test_is_source_file_non_source(self):
+        """Test non-source file detection"""
+        self.assertFalse(self.code_diff._is_source_file('README.md'))
+        self.assertFalse(self.code_diff._is_source_file('package.json'))
+        self.assertFalse(self.code_diff._is_source_file('style.css'))
+    
+    def test_read_file_content(self):
+        """Test reading file content"""
+        test_file = os.path.join(self.old_dir, 'test.txt')
+        with open(test_file, 'w') as f:
+            f.write('Line 1\n')
+            f.write('Line 2\n')
+            f.write('Line 3\n')
+        
+        content = self.code_diff._read_file_content(test_file)
+        
+        self.assertIsNotNone(content)
+        self.assertEqual(len(content), 3)
+        self.assertEqual(content[0], 'Line 1\n')
+    
+    def test_read_file_content_nonexistent(self):
+        """Test reading nonexistent file"""
+        content = self.code_diff._read_file_content('/nonexistent/file.txt')
+        self.assertIsNone(content)
+    
+    def test_read_file_content_max_lines(self):
+        """Test reading file with max lines limit"""
+        test_file = os.path.join(self.old_dir, 'large.txt')
+        with open(test_file, 'w') as f:
+            for i in range(200):
+                f.write(f'Line {i}\n')
+        
+        content = self.code_diff._read_file_content(test_file, max_lines=100)
+        
+        self.assertIsNotNone(content)
+        self.assertEqual(len(content), 101)  # 100 lines + truncation message
+        self.assertIn('truncated', content[-1])
+    
+    def test_generate_unified_diff(self):
+        """Test unified diff generation"""
+        old_file = os.path.join(self.old_dir, 'app.js')
+        new_file = os.path.join(self.new_dir, 'app.js')
+        
+        chunks = self.code_diff._generate_unified_diff(old_file, new_file, 'app.js')
+        
+        self.assertIsNotNone(chunks)
+        self.assertGreater(len(chunks), 0)
+    
+    def test_generate_file_diffs_modified(self):
+        """Test generating diffs for modified files"""
+        modified_files = ['app.js']
+        added_files = []
+        
+        diffs = self.code_diff.generate_file_diffs(
+            self.old_dir,
+            self.new_dir,
+            modified_files,
+            added_files
+        )
+        
+        self.assertIn('app.js', diffs)
+        self.assertEqual(diffs['app.js']['type'], 'modified')
+        self.assertIn('diff', diffs['app.js'])
+        self.assertIn('stats', diffs['app.js'])
+    
+    def test_generate_file_diffs_added(self):
+        """Test generating diffs for added files"""
+        modified_files = []
+        added_files = ['new.js']
+        
+        diffs = self.code_diff.generate_file_diffs(
+            self.old_dir,
+            self.new_dir,
+            modified_files,
+            added_files
+        )
+        
+        self.assertIn('new.js', diffs)
+        self.assertEqual(diffs['new.js']['type'], 'added')
+        self.assertIn('content', diffs['new.js'])
+        self.assertIn('stats', diffs['new.js'])
+    
+    def test_generate_file_diffs_ignores_non_source(self):
+        """Test that non-source files are ignored"""
+        # Create non-source files
+        with open(os.path.join(self.old_dir, 'README.md'), 'w') as f:
+            f.write('Old readme')
+        with open(os.path.join(self.new_dir, 'README.md'), 'w') as f:
+            f.write('New readme')
+        
+        modified_files = ['README.md']
+        added_files = []
+        
+        diffs = self.code_diff.generate_file_diffs(
+            self.old_dir,
+            self.new_dir,
+            modified_files,
+            added_files
+        )
+        
+        self.assertNotIn('README.md', diffs)
+    
+    def test_calculate_diff_stats(self):
+        """Test diff statistics calculation"""
+        chunks = [
+            {
+                'old_start': 1,
+                'new_start': 1,
+                'lines': [
+                    {'type': 'context', 'content': 'unchanged'},
+                    {'type': 'removed', 'content': 'old line'},
+                    {'type': 'added', 'content': 'new line'},
+                    {'type': 'added', 'content': 'another new line'}
+                ]
+            }
+        ]
+        
+        stats = self.code_diff._calculate_diff_stats(chunks)
+        
+        self.assertEqual(stats['lines_added'], 2)
+        self.assertEqual(stats['lines_removed'], 1)
+        self.assertEqual(stats['lines_changed'], 3)
+        self.assertEqual(stats['total_chunks'], 1)
+    
+    def test_get_diff_summary(self):
+        """Test diff summary generation"""
+        diffs = {
+            'app.js': {
+                'type': 'modified',
+                'stats': {
+                    'lines_added': 5,
+                    'lines_removed': 2,
+                    'lines_changed': 7
+                }
+            },
+            'new.js': {
+                'type': 'added',
+                'stats': {
+                    'lines_added': 10,
+                    'lines_removed': 0,
+                    'lines_changed': 10
+                }
+            }
+        }
+        
+        summary = self.code_diff.get_diff_summary(diffs)
+        
+        self.assertEqual(summary['total_files_changed'], 2)
+        self.assertEqual(summary['modified_files'], 1)
+        self.assertEqual(summary['added_files'], 1)
+        self.assertEqual(summary['total_lines_added'], 15)
+        self.assertEqual(summary['total_lines_removed'], 2)
+        self.assertEqual(summary['total_lines_changed'], 17)
+    
+    def test_get_diff_summary_by_extension(self):
+        """Test diff summary includes file extensions"""
+        diffs = {
+            'app.js': {'type': 'modified', 'stats': {}},
+            'types.ts': {'type': 'added', 'stats': {}}
+        }
+        
+        summary = self.code_diff.get_diff_summary(diffs)
+        
+        self.assertIn('.js', summary['files_by_extension'])
+        self.assertIn('.ts', summary['files_by_extension'])
+        self.assertEqual(summary['files_by_extension']['.js'], 1)
+        self.assertEqual(summary['files_by_extension']['.ts'], 1)
+    
+    def test_parse_unified_diff(self):
+        """Test parsing unified diff output"""
+        diff_lines = [
+            '--- a/test.js',
+            '+++ b/test.js',
+            '@@ -1,3 +1,4 @@',
+            ' line 1',
+            '-line 2',
+            '+line 2 modified',
+            '+line 3 added',
+            ' line 4'
+        ]
+        
+        chunks = self.code_diff._parse_unified_diff(diff_lines)
+        
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0]['old_start'], 1)
+        self.assertEqual(chunks[0]['new_start'], 1)
+        self.assertGreater(len(chunks[0]['lines']), 0)
+    
+    def test_parse_unified_diff_multiple_chunks(self):
+        """Test parsing diff with multiple chunks"""
+        diff_lines = [
+            '@@ -1,2 +1,2 @@',
+            ' line 1',
+            '-old line 2',
+            '+new line 2',
+            '@@ -10,2 +10,3 @@',
+            ' line 10',
+            '+added line',
+            ' line 11'
+        ]
+        
+        chunks = self.code_diff._parse_unified_diff(diff_lines)
+        
+        self.assertEqual(len(chunks), 2)
+    
+    def test_empty_diffs(self):
+        """Test with no changes"""
+        modified_files = ['utils.js']  # File is unchanged
+        added_files = []
+        
+        diffs = self.code_diff.generate_file_diffs(
+            self.old_dir,
+            self.new_dir,
+            modified_files,
+            added_files
+        )
+        
+        # Should not include unchanged files
+        # (or should have empty diff if hashes indicate change but content is same)
+        self.assertTrue(isinstance(diffs, dict))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -14,6 +14,7 @@ from hash_calculator import HashCalculator
 from file_analyzer import FileAnalyzer
 from version_diff import VersionDiff
 from report_generator import ReportGenerator
+from code_diff import CodeDiff
 
 
 class NPMPackageAnalyzer:
@@ -36,6 +37,7 @@ class NPMPackageAnalyzer:
         self.hash_calculator = HashCalculator()
         self.version_diff = VersionDiff()
         self.report_generator = ReportGenerator(output_dir=output_dir)
+        self.code_diff = CodeDiff()
         
         # Create directories
         os.makedirs(cache_dir, exist_ok=True)
@@ -105,9 +107,10 @@ class NPMPackageAnalyzer:
         if compare_with:
             print(f"\n[7/7] Comparing with version {compare_with}...")
             try:
-                old_metadata, old_analysis, old_hashes = self._analyze_version(
+                old_metadata, old_analysis, old_hashes, old_package_dir = self._analyze_version(
                     package_name, 
-                    compare_with
+                    compare_with,
+                    return_package_dir=True
                 )
                 
                 diff_result = self.version_diff.compare_versions(
@@ -119,6 +122,20 @@ class NPMPackageAnalyzer:
                 
                 # Get important changes
                 diff_result['important_changes'] = self.version_diff.get_important_changes(diff_result)
+                
+                # Generate code diffs for modified and added source files
+                print("Generating source code diffs...")
+                code_diffs = self.code_diff.generate_file_diffs(
+                    old_package_dir,
+                    package_dir,
+                    diff_result.get('modified_files', []),
+                    diff_result.get('added_files', [])
+                )
+                
+                if code_diffs:
+                    diff_result['code_diffs'] = code_diffs
+                    diff_result['code_diff_summary'] = self.code_diff.get_diff_summary(code_diffs)
+                    print(f"Generated diffs for {len(code_diffs)} source files")
                 
                 self._print_diff_summary(diff_result)
             except Exception as e:
@@ -143,7 +160,7 @@ class NPMPackageAnalyzer:
         
         return report_path
     
-    def _analyze_version(self, package_name: str, version: str):
+    def _analyze_version(self, package_name: str, version: str, return_package_dir: bool = False):
         """Helper to analyze a specific version"""
         tarball_path, version_metadata = self.downloader.download_package(package_name, version)
         package_dir = self.extractor.extract_tarball(tarball_path, package_name, version)
@@ -153,6 +170,8 @@ class NPMPackageAnalyzer:
         analyzer = FileAnalyzer(package_dir)
         file_analysis = analyzer.analyze_files(file_list)
         
+        if return_package_dir:
+            return metadata, file_analysis, file_hashes, package_dir
         return metadata, file_analysis, file_hashes
     
     def _print_metadata_summary(self, metadata: dict):
@@ -189,6 +208,13 @@ class NPMPackageAnalyzer:
             print(f"  New Modules: {js_changes.get('new_modules', 0)}")
             print(f"  Deleted Modules: {js_changes.get('deleted_modules', 0)}")
             print(f"  Updated Modules: {js_changes.get('updated_modules', 0)}")
+        
+        code_diff_summary = diff.get('code_diff_summary', {})
+        if code_diff_summary:
+            print(f"\nSource Code Changes:")
+            print(f"  Files with diffs: {code_diff_summary.get('total_files_changed', 0)}")
+            print(f"  Lines added: +{code_diff_summary.get('total_lines_added', 0)}")
+            print(f"  Lines removed: -{code_diff_summary.get('total_lines_removed', 0)}")
     
     def list_versions(self, package_name: str):
         """List all available versions of a package"""

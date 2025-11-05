@@ -9,8 +9,9 @@ A comprehensive Python tool for analyzing NPM packages with detailed metadata ex
 - **🔐 Hash Calculation**: Calculate SHA256 and SHA1 hashes for all files in a package
 - **📊 File Analysis**: Categorize files by type (JavaScript, TypeScript, config, tests, documentation)
 - **🔄 Version Comparison**: Compare two versions of a package to see added, removed, and modified files
-- **📈 Interactive Dashboard**: Generate beautiful HTML dashboards with all analysis results
-- **🧪 Comprehensive Tests**: Full test coverage for all modules
+- **💻 Visual Code Diffs**: View side-by-side diffs of source code changes with syntax highlighting
+- **📈 Interactive Dashboard**: Generate beautiful HTML dashboards with collapsible sections
+- **🧪 Comprehensive Tests**: Full test coverage with 112 unit tests
 
 ## Installation
 
@@ -90,7 +91,12 @@ The HTML dashboard includes:
 - **File Types Distribution**: Visual breakdown of file extensions
 - **Largest Files**: Top 20 largest files in the package
 - **File Hashes**: SHA256 hashes for integrity verification
-- **Version Comparison** (if comparing): Added, removed, and modified files between versions
+- **Version Comparison** (if comparing): 
+  - Added, removed, and modified files between versions
+  - **Visual Code Diffs**: Interactive, collapsible diffs showing exactly what changed in each source file
+  - Line-by-line comparison with additions highlighted in green, deletions in red
+  - Filter by file type (.js, .ts, etc.)
+  - Expand/collapse individual files or all at once
 
 ## Module Overview
 
@@ -101,8 +107,9 @@ The HTML dashboard includes:
 3. **hash_calculator.py** - Calculates cryptographic hashes
 4. **file_analyzer.py** - Analyzes file types and categorizes sources
 5. **version_diff.py** - Compares different package versions
-6. **report_generator.py** - Generates HTML dashboards
-7. **main.py** - Main orchestrator and CLI interface
+6. **code_diff.py** - Generates visual diffs for source code changes
+7. **report_generator.py** - Generates HTML dashboards
+8. **main.py** - Main orchestrator and CLI interface
 
 ### Test Modules
 
@@ -111,6 +118,7 @@ The HTML dashboard includes:
 - **test_hash_calculator.py** - Tests for hash calculation
 - **test_file_analyzer.py** - Tests for file analysis
 - **test_version_diff.py** - Tests for version comparison
+- **test_code_diff.py** - Tests for code diff generation
 - **test_report_generator.py** - Tests for report generation
 
 ## Running Tests
