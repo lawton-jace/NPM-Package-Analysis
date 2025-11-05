@@ -1,0 +1,16 @@
+# NPM Package Analyzer Requirements
+
+# Required external dependencies
+requests>=2.31.0
+
+# The following are built-in Python modules used:
+# - tarfile (for extracting .tgz files)
+# - json (for parsing package.json)
+# - hashlib (for SHA256 hashing)
+# - os, tempfile, shutil (for file operations)
+# - argparse (for CLI)
+# - collections (for data structures)
+# - datetime (for timestamps)
+# - unittest (for testing)
+# - mimetypes (for file type detection)
+# - difflib (for file comparison)
