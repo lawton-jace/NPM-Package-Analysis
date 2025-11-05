@@ -141,8 +141,10 @@ class FileAnalyzer:
         """Determine if file is a test file"""
         test_indicators = ['test', 'spec', '__tests__', '__test__']
         
-        # Check directory
-        parts = filepath.split(os.sep)
+        # Check directory - normalize path separators
+        # Replace forward slashes with os.sep to handle cross-platform paths
+        normalized_path = filepath.replace('/', os.sep).replace('\\', os.sep)
+        parts = normalized_path.split(os.sep)
         for part in parts:
             if part.lower() in test_indicators:
                 return True
